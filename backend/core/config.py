@@ -1,0 +1,4 @@
+MODEL_DIR = "models"
+SEQ_LENGTH = 60
+EPOCHS = 5
+BATCH_SIZE = 32

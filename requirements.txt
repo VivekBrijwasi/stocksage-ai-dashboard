@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pandas
+numpy
+scikit-learn
+yfinance
+joblib
+tensorflow
+websockets
+python-multipart
+pydantic

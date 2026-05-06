@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>StockSage</title>
+</head>
+<body>
+
+<h1>Stock Price</h1>
+<h2 id="headerPrice">$0.00</h2>
+
+<select id="stockSelect">
+  <option value="AAPL">AAPL</option>
+  <option value="TSLA">TSLA</option>
+</select>
+
+<button onclick="train()">Train</button>
+<button onclick="predict()">Predict</button>
+
+<table border="1">
+  <tbody id="predictionTable"></tbody>
+</table>
+
+<script src="assets/js/stream.js"></script>
+
+<script>
+async function train(){
+  const symbol = document.getElementById("stockSelect").value;
+  await fetch(`http://127.0.0.1:8000/train/${symbol}`);
+  alert("Trained!");
+}
+
+async function predict(){
+  const symbol = document.getElementById("stockSelect").value;
+  const res = await fetch(`http://127.0.0.1:8000/predict/${symbol}`);
+  const data = await res.json();
+
+  const table = document.getElementById("predictionTable");
+  table.innerHTML = "";
+
+  data.ml_predictions.forEach((p,i)=>{
+    table.innerHTML += `<tr><td>Day ${i+1}</td><td>${p.toFixed(2)}</td></tr>`;
+  });
+}
+</script>
+
+</body>
+</html>

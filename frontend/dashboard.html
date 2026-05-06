@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>StockSage Pro</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    transition: 0.3s;
+}
+
+body.dark {
+    background: #0f172a;
+    color: white;
+}
+
+body.light {
+    background: #f1f5f9;
+    color: black;
+}
+
+header {
+    background: #020617;
+    padding: 15px;
+    text-align: center;
+    font-size: 22px;
+    color: #facc15;
+}
+
+.container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    padding: 20px;
+}
+
+.card {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 10px;
+    transition: 0.3s;
+}
+
+body.light .card {
+    background: white;
+}
+
+input, button {
+    padding: 8px;
+    margin: 5px;
+    border-radius: 6px;
+    border: none;
+}
+
+button {
+    background: #facc15;
+    cursor: pointer;
+}
+
+.price {
+    font-size: 30px;
+    color: #22c55e;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 8px;
+    text-align: center;
+}
+
+th {
+    background: #020617;
+}
+
+.profit { color: #22c55e; }
+.loss { color: #ef4444; }
+</style>
+</head>
+
+<body class="dark">
+
+<header>
+📈 StockSage — Pro Dashboard
+<br>
+<button onclick="toggleTheme()">🌙 Toggle Theme</button>
+</header>
+
+<div class="container">
+
+<!-- LEFT -->
+<div>
+
+<div class="card">
+<h3>Stock Prediction</h3>
+
+<div class="price" id="price">$---</div>
+
+<input id="symbol" value="AAPL">
+
+<br>
+
+<button onclick="runAll()">Predict + Live</button>
+<button onclick="getSignal()">Signal</button>
+
+<p id="status"></p>
+
+<canvas id="chart" height="200"></canvas>
+</div>
+
+<div class="card">
+<h3>Multi Stock</h3>
+<button onclick="loadMulti()">Load</button>
+<pre id="multi"></pre>
+</div>
+
+</div>
+
+<!-- RIGHT -->
+<div>
+
+<div class="card">
+<h3>Buy Stock</h3>
+
+<input id="buySymbol" placeholder="AAPL">
+<input id="qty" type="number" placeholder="Quantity">
+
+<button onclick="buyStock()">Buy</button>
+
+<p id="buyStatus"></p>
+</div>
+
+<div class="card">
+<h3>Portfolio</h3>
+
+<button onclick="loadPortfolio()">Refresh</button>
+
+<table>
+<thead>
+<tr>
+<th>Symbol</th>
+<th>Qty</th>
+<th>Buy</th>
+<th>Current</th>
+<th>P&L</th>
+</tr>
+</thead>
+
+<tbody id="portfolioTable"></tbody>
+</table>
+
+<h4>📊 Distribution</h4>
+<canvas id="pieChart" height="200"></canvas>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+let chartInstance = null;
+let pieChartInstance = null;
+let ws = null;
+
+// -------- THEME --------
+function toggleTheme() {
+    const body = document.body;
+
+    if (body.classList.contains("dark")) {
+        body.classList.remove("dark");
+        body.classList.add("light");
+    } else {
+        body.classList.remove("light");
+        body.classList.add("dark");
+    }
+}
+
+// -------- RUN --------
+function runAll() {
+    predictStock();
+    startLive();
+}
+
+// -------- PREDICT --------
+async function predictStock() {
+    const symbol = document.getElementById("symbol").value;
+
+    const res = await fetch(`http://127.0.0.1:8000/predict/${symbol}`);
+    const data = await res.json();
+
+    if (data.error) {
+        document.getElementById("status").innerText = data.error;
+        return;
+    }
+
+    document.getElementById("price").innerText =
+        "$" + data.last_price.toFixed(2);
+
+    drawChart(data.predictions);
+}
+
+// -------- SIGNAL --------
+async function getSignal() {
+    const symbol = document.getElementById("symbol").value;
+
+    const res = await fetch(`http://127.0.0.1:8000/signal/${symbol}`);
+    const data = await res.json();
+
+    document.getElementById("status").innerText =
+        data.signal ? "Signal: " + data.signal : data.error;
+}
+
+// -------- MULTI --------
+async function loadMulti() {
+    const res = await fetch(
+        "http://127.0.0.1:8000/multi?symbols=AAPL,MSFT,GOOG"
+    );
+
+    const data = await res.json();
+
+    let text = "";
+
+    data.stocks.forEach(s => {
+        let arrow = s.change >= 0 ? "🟢" : "🔴";
+        text += `${arrow} ${s.symbol}: $${s.price} (${s.change_percent}%)\n`;
+    });
+
+    document.getElementById("multi").innerText = text;
+}
+
+// -------- WEBSOCKET --------
+function startLive() {
+    const symbol = document.getElementById("symbol").value;
+
+    if (ws) ws.close();
+
+    ws = new WebSocket(`ws://127.0.0.1:8000/ws/${symbol}`);
+
+    ws.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+
+        if (data.price) {
+            document.getElementById("price").innerText =
+                "$" + data.price.toFixed(2);
+        }
+    };
+}
+
+// -------- LINE CHART --------
+function drawChart(prices) {
+    const ctx = document.getElementById("chart");
+
+    if (chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: prices.map((_, i) => i + 1),
+            datasets: [{
+                label: "Prediction",
+                data: prices,
+                borderColor: "#22c55e"
+            }]
+        }
+    });
+}
+
+// -------- BUY --------
+async function buyStock() {
+    const symbol = document.getElementById("buySymbol").value;
+    const qty = document.getElementById("qty").value;
+
+    const res = await fetch(
+        `http://127.0.0.1:8000/buy/${symbol}?quantity=${qty}`,
+        { method: "POST" }
+    );
+
+    const data = await res.json();
+
+    document.getElementById("buyStatus").innerText =
+        data.message || data.error;
+
+    loadPortfolio();
+}
+
+// -------- PORTFOLIO --------
+async function loadPortfolio() {
+    const res = await fetch("http://127.0.0.1:8000/portfolio");
+    const data = await res.json();
+
+    const table = document.getElementById("portfolioTable");
+    table.innerHTML = "";
+
+    const labels = [];
+    const values = [];
+
+    data.portfolio.forEach(stock => {
+        const row = document.createElement("tr");
+
+        const profitClass =
+            stock.profit >= 0 ? "profit" : "loss";
+
+        row.innerHTML = `
+            <td>${stock.symbol}</td>
+            <td>${stock.quantity}</td>
+            <td>${stock.buy_price}</td>
+            <td>${stock.current_price}</td>
+            <td class="${profitClass}">
+                ${stock.profit}
+            </td>
+        `;
+
+        table.appendChild(row);
+
+        labels.push(stock.symbol);
+        values.push(stock.current_price * stock.quantity);
+    });
+
+    drawPieChart(labels, values);
+}
+
+// -------- PIE CHART --------
+function drawPieChart(labels, values) {
+    const ctx = document.getElementById("pieChart");
+
+    if (pieChartInstance) pieChartInstance.destroy();
+
+    pieChartInstance = new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values
+            }]
+        }
+    });
+}
+</script>
+
+</body>
+</html>
