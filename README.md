@@ -1,18 +1,18 @@
-# 📈 StockSage — AI Stock Dashboard
+#  StockSage — AI Stock Dashboard
 
 An AI-powered stock analysis platform with real-time updates, LSTM predictions, and portfolio tracking.
 
-## 🚀 Features
+##  Features
 
-- 📊 LSTM-based stock prediction
-- 📈 Buy/Sell signal engine
-- 💼 Portfolio tracking system
-- ⚡ WebSocket live price updates
-- 📊 Multi-stock dashboard
-- 🧠 ML metrics (RMSE, MAE)
-- 🌙 Dark/Light UI
+-  LSTM-based stock prediction
+-  Buy/Sell signal engine
+-  Portfolio tracking system
+-  WebSocket live price updates
+-  Multi-stock dashboard
+-  ML metrics (RMSE, MAE)
+-  Dark/Light UI
 
-## 🛠 Tech Stack
+##  Tech Stack
 
 - Backend: FastAPI
 - ML: TensorFlow (LSTM)
@@ -20,7 +20,7 @@ An AI-powered stock analysis platform with real-time updates, LSTM predictions, 
 - Frontend: HTML, JS, Chart.js
 - Data: Yahoo Finance API
 
-## ▶️ Run Locally
+##  Run Locally
 
 ```bash
 pip install -r requirements.txt
